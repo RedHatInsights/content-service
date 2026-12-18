@@ -41,20 +41,8 @@ objects:
             enabled: true
         podSpec:
           env:
-            - name: INSIGHTS_CONTENT_SERVICE__SERVER__ADDRESS
-              value: ':10000'
-            - name: INSIGHTS_CONTENT_SERVICE__SERVER__API_PREFIX
-              value: ${ICS_API_PREFIX}
-            - name: INSIGHTS_CONTENT_SERVICE__SERVER__API_SPEC_FILE
-              value: /openapi/openapi.json
-            - name: INSIGHTS_CONTENT_SERVICE__GROUPS__PATH
-              value: /groups/groups_config.yaml
-            - name: INSIGHTS_CONTENT_SERVICE__LOGGING__LOGGING_TO_CLOUD_WATCH_ENABLED
-              value: ${LOGGING_TO_CLOUD_WATCH_ENABLED}
-            - name: INSIGHTS_CONTENT_SERVICE__LOGGING__LOG_LEVEL
-              value: ${LOG_LEVEL}
-            - name: INSIGHTS_CONTENT_SERVICE__CLOUDWATCH__DEBUG
-              value: ${CLOUDWATCH_DEBUG}
+            - name: INSIGHTS_CONTENT_SERVICE_CONFIG_FILE
+              value: /data/config.toml
             - name: INSIGHTS_CONTENT_SERVICE__CLOUDWATCH__AWS_REGION
               valueFrom:
                 secretKeyRef:
@@ -79,16 +67,12 @@ objects:
                   name: cloudwatch
                   key: aws_secret_access_key
                   optional: true
-            - name: INSIGHTS_CONTENT_SERVICE__LOGGING__LOGGING_TO_SENTRY_ENABLED
-              value: ${SENTRY_ENABLED}
             - name: INSIGHTS_CONTENT_SERVICE__SENTRY__DSN
               valueFrom:
                 secretKeyRef:
                   key: dsn
                   name: insights-content-service-dsn
                   optional: true
-            - name: INSIGHTS_CONTENT_SERVICE__SENTRY__ENVIRONMENT
-              value: ${ENV_NAME}
           image: ${IMAGE}:${IMAGE_TAG}
           imagePullPolicy: Always
           livenessProbe:
@@ -118,6 +102,46 @@ objects:
             requests:
               cpu: "${CPU_REQUEST}"
               memory: "${MEMORY_REQUEST}"
+          volumeMounts:
+            - mountPath: /data
+              name: content-service-config
+          volumes:
+            - name: content-service-config
+              configMap:
+                name: ccx-insights-content-config-map
+
+- kind: ConfigMap
+  apiVersion: v1
+  metadata:
+    name: ccx-insights-content-config-map
+    labels:
+      app: ccx-insights-content-service
+  data:
+    config.toml: |-
+      [server]
+      address = ":10000"
+      api_prefix = "${ICS_API_PREFIX}"
+      api_spec_file = "/openapi/openapi.json"
+
+      [groups]
+      path = "/groups/groups_config.yaml"
+
+      [logging]
+      debug = false
+      logging_to_cloud_watch_enabled = ${LOGGING_TO_CLOUD_WATCH_ENABLED}
+      logging_to_sentry_enabled = ${SENTRY_ENABLED}
+      log_level = "${LOG_LEVEL}"
+
+      [cloudwatch]
+      debug = ${CLOUDWATCH_DEBUG}
+      aws_region = ""
+      log_group = ""
+      aws_access_id = ""
+      aws_secret_key = ""
+
+      [sentry]
+      dsn = ""
+      environment = "${ENV_NAME}"
 
 - kind: Service
   apiVersion: v1
